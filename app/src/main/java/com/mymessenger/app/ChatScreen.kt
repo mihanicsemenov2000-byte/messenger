@@ -372,15 +372,7 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var recording by remember { mutableStateOf(false) }
     var secs by remember { mutableStateOf(0) }
-        if (circleOpen) {
-        CircleRecorderDialog(
-            onClose = { circleOpen = false },
-            onSend = { b64, dur ->
-                circleOpen = false
-                MediaRepo.sendMedia(chat.id, "circle", b64, dur, "🎥 Видеокружок")
-            }
-        )
-        }
+    var circleOpen by remember { mutableStateOf(false) }     
     var viewer by remember { mutableStateOf<ImageBitmap?>(null) }
     val listState = rememberLazyListState()
     val recorder = remember { VoiceRecorder(ctx) }
