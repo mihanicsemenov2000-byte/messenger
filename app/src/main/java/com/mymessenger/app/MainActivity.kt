@@ -93,7 +93,7 @@ fun App() {
                     when (tab) {
                         0 -> ChatsTab { openChat = it }
                         1 -> SearchTab { openChat = it }
-                        else -> ProfileSettingsScreen(dark) { dark = it }
+                       else -> SettingsTab(dark) { dark = it }
                     }
                 }
             }
