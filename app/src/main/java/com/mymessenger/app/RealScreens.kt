@@ -221,4 +221,4 @@ fun ConversationScreen(chat: ChatInfo, onBack: () -> Unit) {
             }
         }
     }
-}s
+}
