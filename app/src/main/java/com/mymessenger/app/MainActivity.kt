@@ -19,6 +19,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.google.firebase.auth.FirebaseAuth
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,9 +45,23 @@ fun App() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var openId by rememberSaveable { mutableStateOf<Int?>(null) }
 
+    var uid by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser?.uid) }
+    DisposableEffect(Unit) {
+        val auth = FirebaseAuth.getInstance()
+        val listener = FirebaseAuth.AuthStateListener {
+            uid = it.currentUser?.uid
+            openId = null
+            tab = 0
+        }
+        auth.addAuthStateListener(listener)
+        onDispose { auth.removeAuthStateListener(listener) }
+    }
+
     MessengerTheme(dark) {
         val open = chats.firstOrNull { it.id == openId }
-        if (open != null) {
+        if (uid == null) {
+            AuthScreen()
+        } else if (open != null) {
             BackHandler { openId = null }
             ChatScreen(open) { openId = null }
         } else {
@@ -78,10 +94,10 @@ fun App() {
                     when (tab) {
                         0 -> ChatListScreen(chats) { openId = it }
                         1 -> ContactsScreen(chats) { openId = it }
-                        else -> SettingsScreen(dark) { dark = it }
+                        else -> ProfileSettingsScreen(dark) { dark = it }
                     }
                 }
             }
         }
     }
-}
+}ы
