@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -28,7 +28,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.ListenerRegistration
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,48 +42,27 @@ fun App() {
     val systemDark = isSystemInDarkTheme()
     var dark by rememberSaveable { mutableStateOf(systemDark) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var openChatId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openChat by remember { mutableStateOf<ChatInfo?>(null) }
 
     var uid by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser?.uid) }
-    var chats by remember { mutableStateOf<List<Chat>>(emptyList()) }
-
-    // Слушаем авторизацию
     DisposableEffect(Unit) {
         val auth = FirebaseAuth.getInstance()
         val listener = FirebaseAuth.AuthStateListener {
             uid = it.currentUser?.uid
-            openChatId = null
+            openChat = null
             tab = 0
         }
         auth.addAuthStateListener(listener)
         onDispose { auth.removeAuthStateListener(listener) }
     }
 
-    // Слушаем чаты, когда залогинен
-    DisposableEffect(uid) {
-        var reg: ListenerRegistration? = null
-        if (uid != null) {
-            reg = ChatRepo.listenChats { list ->
-                chats = list
-            }
-        } else {
-            chats = emptyList()
-        }
-        onDispose { reg?.remove() }
-    }
-
     MessengerTheme(dark) {
-        val openChat = chats.firstOrNull { it.id == openChatId }
-
+        val open = openChat
         if (uid == null) {
             AuthScreen()
-        } else if (openChat != null) {
-            BackHandler { openChatId = null }
-            ChatScreen(
-                chat = openChat,
-                myUid = uid!!,
-                onBack = { openChatId = null }
-            )
+        } else if (open != null) {
+            BackHandler { openChat = null }
+            ConversationScreen(open) { openChat = null }
         } else {
             Scaffold(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -99,8 +77,8 @@ fun App() {
                         NavigationBarItem(
                             selected = tab == 1,
                             onClick = { tab = 1 },
-                            icon = { Icon(Icons.Filled.Person, contentDescription = null) },
-                            label = { Text("Контакты") }
+                            icon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                            label = { Text("Поиск") }
                         )
                         NavigationBarItem(
                             selected = tab == 2,
@@ -113,17 +91,8 @@ fun App() {
             ) { padding ->
                 Box(Modifier.padding(padding)) {
                     when (tab) {
-                        0 -> ChatListScreen(
-                            chats = chats,
-                            myUid = uid!!,
-                            onOpen = { openChatId = it }
-                        )
-                        1 -> NewChatScreen(
-                            onChatCreated = { chatId ->
-                                openChatId = chatId
-                                tab = 0
-                            }
-                        )
+                        0 -> ChatsTab { openChat = it }
+                        1 -> SearchTab { openChat = it }
                         else -> ProfileSettingsScreen(dark) { dark = it }
                     }
                 }
