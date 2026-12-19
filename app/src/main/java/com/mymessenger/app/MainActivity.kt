@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.ListenerRegistration
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,29 +42,49 @@ class MainActivity : ComponentActivity() {
 fun App() {
     val systemDark = isSystemInDarkTheme()
     var dark by rememberSaveable { mutableStateOf(systemDark) }
-    val chats = remember { sampleChats() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var openId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var openChatId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var uid by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser?.uid) }
+    var chats by remember { mutableStateOf<List<Chat>>(emptyList()) }
+
+    // Слушаем авторизацию
     DisposableEffect(Unit) {
         val auth = FirebaseAuth.getInstance()
         val listener = FirebaseAuth.AuthStateListener {
             uid = it.currentUser?.uid
-            openId = null
+            openChatId = null
             tab = 0
         }
         auth.addAuthStateListener(listener)
         onDispose { auth.removeAuthStateListener(listener) }
     }
 
+    // Слушаем чаты, когда залогинен
+    DisposableEffect(uid) {
+        var reg: ListenerRegistration? = null
+        if (uid != null) {
+            reg = ChatRepo.listenChats { list ->
+                chats = list
+            }
+        } else {
+            chats = emptyList()
+        }
+        onDispose { reg?.remove() }
+    }
+
     MessengerTheme(dark) {
-        val open = chats.firstOrNull { it.id == openId }
+        val openChat = chats.firstOrNull { it.id == openChatId }
+
         if (uid == null) {
             AuthScreen()
-        } else if (open != null) {
-            BackHandler { openId = null }
-            ChatScreen(open) { openId = null }
+        } else if (openChat != null) {
+            BackHandler { openChatId = null }
+            ChatScreen(
+                chat = openChat,
+                myUid = uid!!,
+                onBack = { openChatId = null }
+            )
         } else {
             Scaffold(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -92,12 +113,21 @@ fun App() {
             ) { padding ->
                 Box(Modifier.padding(padding)) {
                     when (tab) {
-                        0 -> ChatListScreen(chats) { openId = it }
-                        1 -> ContactsScreen(chats) { openId = it }
+                        0 -> ChatListScreen(
+                            chats = chats,
+                            myUid = uid!!,
+                            onOpen = { openChatId = it }
+                        )
+                        1 -> NewChatScreen(
+                            onChatCreated = { chatId ->
+                                openChatId = chatId
+                                tab = 0
+                            }
+                        )
                         else -> ProfileSettingsScreen(dark) { dark = it }
                     }
                 }
             }
         }
     }
-}
+}в
