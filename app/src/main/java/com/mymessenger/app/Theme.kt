@@ -5,37 +5,33 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF6C5CE7),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFE6E2FF),
-    onPrimaryContainer = Color(0xFF1F1A5C),
-    background = Color(0xFFF7F7FB),
-    onBackground = Color(0xFF14151A),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF14151A),
-    surfaceVariant = Color(0xFFE9E9F2),
-    onSurfaceVariant = Color(0xFF4A4B57)
-)
-
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFF9D92FF),
-    onPrimary = Color(0xFF1A1450),
-    primaryContainer = Color(0xFF3A3480),
-    onPrimaryContainer = Color(0xFFE6E2FF),
-    background = Color(0xFF0F1115),
-    onBackground = Color(0xFFE8E8EE),
-    surface = Color(0xFF171A20),
-    onSurface = Color(0xFFE8E8EE),
-    surfaceVariant = Color(0xFF262A33),
-    onSurfaceVariant = Color(0xFFC3C5D0)
-)
+import androidx.compose.ui.graphics.compositeOver
 
 @Composable
 fun MessengerTheme(dark: Boolean, content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (dark) DarkColors else LightColors,
-        content = content
-    )
+    val accent = Color(AppAccent.color)
+    val scheme = if (dark) {
+        val soft = accent.copy(alpha = 0.35f).compositeOver(Color(0xFF1B1B22))
+        darkColorScheme(
+            primary = accent,
+            onPrimary = Color.White,
+            primaryContainer = soft,
+            onPrimaryContainer = Color.White,
+            secondaryContainer = soft,
+            onSecondaryContainer = Color.White,
+            background = Color(0xFF121218),
+            surface = Color(0xFF121218)
+        )
+    } else {
+        val soft = accent.copy(alpha = 0.18f).compositeOver(Color.White)
+        lightColorScheme(
+            primary = accent,
+            onPrimary = Color.White,
+            primaryContainer = soft,
+            onPrimaryContainer = accent,
+            secondaryContainer = soft,
+            onSecondaryContainer = accent
+        )
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
 }
