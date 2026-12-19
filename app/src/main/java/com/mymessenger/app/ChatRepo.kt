@@ -4,164 +4,119 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
-import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.SetOptions
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class UserInfo(val uid: String, val login: String, val name: String)
+data class ChatInfo(
+    val id: String,
+    val otherUid: String,
+    val otherName: String,
+    val lastText: String,
+    val lastTime: Long
+)
+data class Msg(val id: String, val text: String, val mine: Boolean, val time: Long)
+
+fun fmtTime(ms: Long): String =
+    if (ms <= 0L) "" else SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ms))
 
 object ChatRepo {
-    private val auth get() = FirebaseAuth.getInstance()
     private val db get() = FirebaseFirestore.getInstance()
+    private val me: String? get() = FirebaseAuth.getInstance().currentUser?.uid
+    private val myName: String
+        get() = FirebaseAuth.getInstance().currentUser?.displayName ?: ""
 
-    private val myUid: String?
-        get() = auth.currentUser?.uid
+    private fun chatId(a: String, b: String) = if (a < b) a + "_" + b else b + "_" + a
 
-    fun findUserByLogin(login: String, onResult: (User?, String?) -> Unit) {
-        val l = login.trim().lowercase()
-        if (l.isEmpty()) {
-            onResult(null, "Введите логин")
+    fun searchUsers(query: String, onResult: (List<UserInfo>) -> Unit) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) {
+            onResult(emptyList())
             return
         }
-
-        db.collection("users")
-            .whereEqualTo("login", l)
-            .limit(1)
-            .get()
-            .addOnSuccessListener { snap ->
-                if (snap.isEmpty) {
-                    onResult(null, "Пользователь не найден")
-                } else {
-                    val doc = snap.documents[0]
-                    val user = doc.toObject(User::class.java)?.copy(uid = doc.id)
-                    onResult(user, null)
-                }
-            }
-            .addOnFailureListener {
-                onResult(null, "Ошибка поиска")
-            }
-    }
-
-    fun getOrCreatePrivateChat(otherUser: User, onResult: (String?, String?) -> Unit) {
-        val uid = myUid ?: run {
-            onResult(null, "Не авторизован")
-            return
-        }
-
-        if (uid == otherUser.uid) {
-            onResult(null, "Нельзя создать чат с самим собой")
-            return
-        }
-
-        db.collection("chats")
-            .whereArrayContains("participants", uid)
-            .get()
-            .addOnSuccessListener { snap ->
-                val existing = snap.documents.firstOrNull { doc ->
-                    val participants = doc.get("participants") as? List<*>
-                    participants != null && participants.contains(otherUser.uid) && participants.size == 2
-                }
-
-                if (existing != null) {
-                    onResult(existing.id, null)
-                    return@addOnSuccessListener
-                }
-
-                val me = auth.currentUser
-                val myLogin = me?.email?.substringBefore("@") ?: ""
-                val myName = me?.displayName ?: myLogin
-
-                val chatData = hashMapOf(
-                    "participants" to listOf(uid, otherUser.uid),
-                    "participantLogins" to mapOf(
-                        uid to myLogin,
-                        otherUser.uid to otherUser.login
-                    ),
-                    "participantNames" to mapOf(
-                        uid to myName,
-                        otherUser.uid to otherUser.name
-                    ),
-                    "lastMessage" to "",
-                    "lastMessageTime" to null,
-                    "lastSenderId" to "",
-                    "updatedAt" to FieldValue.serverTimestamp()
+        val m = me
+        db.collection("users").orderBy("login")
+            .startAt(q).endAt(q + "\uf8ff").limit(20).get()
+            .addOnSuccessListener { s ->
+                onResult(
+                    s.documents.mapNotNull { d ->
+                        val u = d.getString("uid") ?: return@mapNotNull null
+                        if (u == m) return@mapNotNull null
+                        UserInfo(u, d.getString("login") ?: "", d.getString("name") ?: "")
+                    }
                 )
-
-                db.collection("chats")
-                    .add(chatData)
-                    .addOnSuccessListener { onResult(it.id, null) }
-                    .addOnFailureListener { onResult(null, "Не удалось создать чат") }
             }
-            .addOnFailureListener {
-                onResult(null, "Ошибка при поиске чата")
-            }
+            .addOnFailureListener { onResult(emptyList()) }
     }
 
-    fun listenChats(onUpdate: (List<Chat>) -> Unit): ListenerRegistration? {
-        val uid = myUid ?: return null
-
-        return db.collection("chats")
-            .whereArrayContains("participants", uid)
-            .orderBy("updatedAt", Query.Direction.DESCENDING)
-            .addSnapshotListener { snap, error ->
-                if (error != null || snap == null) {
-                    onUpdate(emptyList())
-                    return@addSnapshotListener
-                }
-
-                val chats = snap.documents.mapNotNull { doc ->
-                    doc.toObject(Chat::class.java)?.copy(id = doc.id)
-                }
-                onUpdate(chats)
-            }
-    }
-
-    fun sendMessage(chatId: String, text: String, onResult: (String?) -> Unit) {
-        val uid = myUid ?: run {
-            onResult("Не авторизован")
-            return
-        }
-        val me = auth.currentUser
-        val name = me?.displayName ?: me?.email?.substringBefore("@") ?: "User"
-
-        val message = hashMapOf(
-            "text" to text.trim(),
-            "senderId" to uid,
-            "senderName" to name,
-            "createdAt" to FieldValue.serverTimestamp()
+    fun openChat(other: UserInfo, onReady: (String) -> Unit) {
+        val m = me ?: return
+        val id = chatId(m, other.uid)
+        val data = hashMapOf(
+            "members" to listOf(m, other.uid),
+            "names" to hashMapOf(m to myName, other.uid to other.name)
         )
+        db.collection("chats").document(id).set(data, SetOptions.merge())
+            .addOnCompleteListener { onReady(id) }
+    }
 
-        val chatRef = db.collection("chats").document(chatId)
-
-        chatRef.collection("messages")
-            .add(message)
-            .addOnSuccessListener {
-                chatRef.update(
-                    mapOf(
-                        "lastMessage" to text.trim(),
-                        "lastMessageTime" to FieldValue.serverTimestamp(),
-                        "lastSenderId" to uid,
-                        "updatedAt" to FieldValue.serverTimestamp()
+    fun listenChats(onChange: (List<ChatInfo>) -> Unit): ListenerRegistration? {
+        val m = me ?: return null
+        return db.collection("chats").whereArrayContains("members", m)
+            .addSnapshotListener { s, _ ->
+                if (s == null) return@addSnapshotListener
+                val list = s.documents.map { d ->
+                    val members = d.get("members") as? List<*> ?: emptyList<Any>()
+                    val other = members.firstOrNull { it != m } as? String ?: ""
+                    val names = d.get("names") as? Map<*, *>
+                    ChatInfo(
+                        d.id,
+                        other,
+                        names?.get(other) as? String ?: "?",
+                        d.getString("lastText") ?: "",
+                        d.getTimestamp("lastTime")?.toDate()?.time ?: 0L
                     )
-                )
-                onResult(null)
-            }
-            .addOnFailureListener {
-                onResult("Не удалось отправить")
+                }.sortedByDescending { it.lastTime }
+                onChange(list)
             }
     }
 
-    fun listenMessages(chatId: String, onUpdate: (List<Message>) -> Unit): ListenerRegistration {
-        return db.collection("chats")
-            .document(chatId)
-            .collection("messages")
-            .orderBy("createdAt", Query.Direction.ASCENDING)
-            .addSnapshotListener { snap, error ->
-                if (error != null || snap == null) {
-                    onUpdate(emptyList())
-                    return@addSnapshotListener
-                }
-
-                val messages = snap.documents.mapNotNull { doc ->
-                    doc.toObject(Message::class.java)?.copy(id = doc.id)
-                }
-                onUpdate(messages)
+    fun listenMessages(chatId: String, onChange: (List<Msg>) -> Unit): ListenerRegistration {
+        val m = me
+        return db.collection("chats").document(chatId).collection("messages")
+            .orderBy("time")
+            .addSnapshotListener { s, _ ->
+                if (s == null) return@addSnapshotListener
+                onChange(
+                    s.documents.map { d ->
+                        Msg(
+                            d.id,
+                            d.getString("text") ?: "",
+                            d.getString("from") == m,
+                            d.getTimestamp("time")?.toDate()?.time ?: System.currentTimeMillis()
+                        )
+                    }
+                )
             }
+    }
+
+    fun send(chatId: String, text: String) {
+        val m = me ?: return
+        val ref = db.collection("chats").document(chatId)
+        ref.collection("messages").add(
+            hashMapOf(
+                "text" to text,
+                "from" to m,
+                "time" to FieldValue.serverTimestamp()
+            )
+        )
+        ref.update(
+            mapOf(
+                "lastText" to text,
+                "lastTime" to FieldValue.serverTimestamp()
+            )
+        )
     }
 }
