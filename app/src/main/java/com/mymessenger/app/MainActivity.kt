@@ -64,7 +64,7 @@ fun App() {
             AuthScreen()
         } else if (open != null) {
             BackHandler { openChat = null }
-            ConversationScreen(open) { openChat = null }
+            ChatScreen(open) { openChat = null }
         } else {
             Scaffold(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
