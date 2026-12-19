@@ -611,6 +611,15 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
         }
     }
 
+        if (circleOpen) {
+        CircleRecorderDialog(
+            onClose = { circleOpen = false },
+            onSend = { b64, dur ->
+                circleOpen = false
+                MediaRepo.sendMedia(chat.id, "circle", b64, dur, "🎥 Видеокружок")
+            }
+        )
+        }
     val v = viewer
     if (v != null) {
         Dialog(
