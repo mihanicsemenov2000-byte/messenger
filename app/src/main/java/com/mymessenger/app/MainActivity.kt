@@ -34,6 +34,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent { App() }
+                ChatStyle.init(this)
+        AppAccent.init(this)
     }
 }
 
