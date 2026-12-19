@@ -1,5 +1,6 @@
 package com.mymessenger.app
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,8 +13,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,8 +34,18 @@ private val palette = listOf(
     0xFFEC4899L, 0xFF2B5278L, 0xFF182533L, 0xFF1F2937L, 0xFF0E1621L
 )
 
+private val accentPalette = listOf(
+    0xFF6C5CE7L, 0xFF8B5CF6L, 0xFF2B7CE9L, 0xFF0EA5E9L, 0xFF10B981L,
+    0xFF84CC16L, 0xFFF97316L, 0xFFEF4444L, 0xFFEC4899L, 0xFF2B5278L
+)
+
 @Composable
-private fun ColorRow(title: String, current: Long, onPick: (Long) -> Unit) {
+private fun ColorRow(
+    title: String,
+    current: Long,
+    colors: List<Long> = palette,
+    onPick: (Long) -> Unit
+) {
     Column(Modifier.padding(vertical = 4.dp)) {
         Text(title, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp))
         Row(
@@ -40,7 +53,7 @@ private fun ColorRow(title: String, current: Long, onPick: (Long) -> Unit) {
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 6.dp)
         ) {
-            palette.forEach { c ->
+            colors.forEach { c ->
                 val selected = c == current
                 Box(
                     Modifier
@@ -97,19 +110,23 @@ private fun PresetCard(p: Preset, onClick: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsTab(dark: Boolean, onDarkChange: (Boolean) -> Unit) {
-    val ctx = LocalContext.current
+    var page by remember { mutableStateOf(0) }
+    if (page == 1) {
+        BackHandler { page = 0 }
+        ThemesScreen(dark, onDarkChange) { page = 0 }
+    } else {
+        SettingsMain { page = 1 }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsMain(onThemes: () -> Unit) {
     val user = FirebaseAuth.getInstance().currentUser
     val name = user?.displayName ?: "Без имени"
     val login = user?.email?.substringBefore("@") ?: ""
-
-    val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) ChatStyle.setPhoto(ctx, uri)
-    }
 
     Column(
         Modifier
@@ -134,15 +151,72 @@ fun SettingsTab(dark: Boolean, onDarkChange: (Boolean) -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider()
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onThemes() }
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Темы", fontSize = 17.sp, modifier = Modifier.weight(1f))
+            Text("›", fontSize = 24.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        HorizontalDivider()
+        Spacer(Modifier.height(16.dp))
+        OutlinedButton(
+            onClick = { AuthRepo.logout() },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        ) {
+            Text("Выйти из аккаунта")
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemesScreen(dark: Boolean, onDarkChange: (Boolean) -> Unit, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) ChatStyle.setPhoto(ctx, uri)
+    }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+    ) {
+        TopAppBar(
+            title = { Text("Темы", fontWeight = FontWeight.Bold) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                }
+            }
+        )
+
+        Text(
+            "Приложение",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(16.dp)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Тёмная тема", Modifier.weight(1f))
             Switch(checked = dark, onCheckedChange = onDarkChange)
         }
-        ColorRow("Цвет приложения", AppAccent.color) { AppAccent.set(ctx, it) }
-        HorizontalDivider()
+        ColorRow("Цвет приложения", AppAccent.color, accentPalette) {
+            AppAccent.set(ctx, it)
+        }
+
+        HorizontalDivider(Modifier.padding(top = 8.dp))
         Text(
             "Оформление чата",
             fontSize = 18.sp,
@@ -235,17 +309,13 @@ fun SettingsTab(dark: Boolean, onDarkChange: (Boolean) -> Unit) {
 
         Spacer(Modifier.height(8.dp))
         OutlinedButton(
-            onClick = { ChatStyle.applyPreset(ctx, presets[0]) },
+            onClick = {
+                ChatStyle.applyPreset(ctx, presets[0])
+                AppAccent.set(ctx, 0xFF6C5CE7L)
+            },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         ) {
-            Text("Сбросить цвета")
-        }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(
-            onClick = { AuthRepo.logout() },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-        ) {
-            Text("Выйти из аккаунта")
+            Text("Сбросить всё")
         }
         Spacer(Modifier.height(24.dp))
     }
