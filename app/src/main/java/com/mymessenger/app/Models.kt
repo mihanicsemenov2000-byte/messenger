@@ -1,34 +1,59 @@
 package com.mymessenger.app
 
-import androidx.compose.runtime.mutableStateListOf
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.ServerTimestamp
 
-data class Message(
-    val id: Long,
-    val text: String,
-    val mine: Boolean,
-    val time: String
+// Юзер (как хранится в Firestore)
+data class User(
+    val uid: String = "",
+    val login: String = "",
+    val name: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
 )
 
-class Chat(val id: Int, val name: String, initial: List<Message>) {
-    val messages = mutableStateListOf<Message>().apply { addAll(initial) }
+// Сообщение
+data class Message(
+    @DocumentId val id: String = "",
+    val text: String = "",
+    val senderId: String = "",
+    val senderName: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    // Для UI
+    fun isMine(myUid: String) = senderId == myUid
+    fun timeText(): String {
+        val date = createdAt?.toDate() ?: return ""
+        val sdf = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+        return sdf.format(date)
+    }
 }
 
-fun nowTime(): String =
-    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+// Чат
+data class Chat(
+    @DocumentId val id: String = "",
+    val participants: List<String> = emptyList(),          // список uid
+    val participantLogins: Map<String, String> = emptyMap(), // uid -> login
+    val participantNames: Map<String, String> = emptyMap(),  // uid -> name
+    val lastMessage: String = "",
+    val lastMessageTime: Timestamp? = null,
+    val lastSenderId: String = "",
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    // Получить имя собеседника (для личного чата)
+    fun otherName(myUid: String): String {
+        val otherUid = participants.firstOrNull { it != myUid } ?: return "Чат"
+        return participantNames[otherUid] ?: participantLogins[otherUid] ?: "Пользователь"
+    }
 
-fun sampleChats(): List<Chat> = listOf(
-    Chat(1, "Алексей", listOf(
-        Message(1, "Привет! Как дела?", false, "12:01"),
-        Message(2, "Привет, всё отлично. Делаю свой мессенджер", true, "12:03"),
-        Message(3, "Круто, жду первую версию", false, "12:04")
-    )),
-    Chat(2, "Мария", listOf(
-        Message(4, "Не забудь про встречу в пятницу", false, "09:15")
-    )),
-    Chat(3, "Команда проекта", listOf(
-        Message(5, "Сборка прошла успешно", false, "вчера")
-    ))
-)
+    fun otherLogin(myUid: String): String {
+        val otherUid = participants.firstOrNull { it != myUid } ?: return ""
+        return participantLogins[otherUid] ?: ""
+    }
+
+    fun timeText(): String {
+        val date = lastMessageTime?.toDate() ?: updatedAt?.toDate() ?: return ""
+        val sdf = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+        return sdf.format(date)
+    }
+}
