@@ -13,7 +13,6 @@ object ChatRepo {
     private val myUid: String?
         get() = auth.currentUser?.uid
 
-    // Найти пользователя по логину
     fun findUserByLogin(login: String, onResult: (User?, String?) -> Unit) {
         val l = login.trim().lowercase()
         if (l.isEmpty()) {
@@ -39,7 +38,6 @@ object ChatRepo {
             }
     }
 
-    // Создать или получить существующий личный чат
     fun getOrCreatePrivateChat(otherUser: User, onResult: (String?, String?) -> Unit) {
         val uid = myUid ?: run {
             onResult(null, "Не авторизован")
@@ -51,7 +49,6 @@ object ChatRepo {
             return
         }
 
-        // Ищем существующий чат между этими двумя
         db.collection("chats")
             .whereArrayContains("participants", uid)
             .get()
@@ -66,7 +63,6 @@ object ChatRepo {
                     return@addOnSuccessListener
                 }
 
-                // Создаём новый
                 val me = auth.currentUser
                 val myLogin = me?.email?.substringBefore("@") ?: ""
                 val myName = me?.displayName ?: myLogin
@@ -97,7 +93,6 @@ object ChatRepo {
             }
     }
 
-    // Слушатель списка чатов текущего пользователя
     fun listenChats(onUpdate: (List<Chat>) -> Unit): ListenerRegistration? {
         val uid = myUid ?: return null
 
@@ -116,8 +111,7 @@ object ChatRepo {
                 onUpdate(chats)
             }
     }
-}
-// Отправить сообщение
+
     fun sendMessage(chatId: String, text: String, onResult: (String?) -> Unit) {
         val uid = myUid ?: run {
             onResult("Не авторизован")
@@ -135,11 +129,9 @@ object ChatRepo {
 
         val chatRef = db.collection("chats").document(chatId)
 
-        // Добавляем сообщение
         chatRef.collection("messages")
             .add(message)
             .addOnSuccessListener {
-                // Обновляем lastMessage в чате
                 chatRef.update(
                     mapOf(
                         "lastMessage" to text.trim(),
@@ -155,7 +147,6 @@ object ChatRepo {
             }
     }
 
-    // Слушатель сообщений чата
     fun listenMessages(chatId: String, onUpdate: (List<Message>) -> Unit): ListenerRegistration {
         return db.collection("chats")
             .document(chatId)
@@ -173,3 +164,4 @@ object ChatRepo {
                 onUpdate(messages)
             }
     }
+}
