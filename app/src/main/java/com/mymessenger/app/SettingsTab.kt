@@ -141,7 +141,7 @@ fun SettingsTab(dark: Boolean, onDarkChange: (Boolean) -> Unit) {
             Text("Тёмная тема", Modifier.weight(1f))
             Switch(checked = dark, onCheckedChange = onDarkChange)
         }
-
+        ColorRow("Цвет приложения", AppAccent.color) { AppAccent.set(ctx, it) }
         HorizontalDivider()
         Text(
             "Оформление чата",
