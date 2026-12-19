@@ -167,4 +167,4 @@ fun ProfileSettingsScreen(dark: Boolean, onDarkChange: (Boolean) -> Unit) {
             Text("Выйти из аккаунта")
         }
     }
-}ч
+}
