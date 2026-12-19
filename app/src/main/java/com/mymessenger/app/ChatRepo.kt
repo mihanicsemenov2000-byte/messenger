@@ -117,3 +117,59 @@ object ChatRepo {
             }
     }
 }
+// Отправить сообщение
+    fun sendMessage(chatId: String, text: String, onResult: (String?) -> Unit) {
+        val uid = myUid ?: run {
+            onResult("Не авторизован")
+            return
+        }
+        val me = auth.currentUser
+        val name = me?.displayName ?: me?.email?.substringBefore("@") ?: "User"
+
+        val message = hashMapOf(
+            "text" to text.trim(),
+            "senderId" to uid,
+            "senderName" to name,
+            "createdAt" to FieldValue.serverTimestamp()
+        )
+
+        val chatRef = db.collection("chats").document(chatId)
+
+        // Добавляем сообщение
+        chatRef.collection("messages")
+            .add(message)
+            .addOnSuccessListener {
+                // Обновляем lastMessage в чате
+                chatRef.update(
+                    mapOf(
+                        "lastMessage" to text.trim(),
+                        "lastMessageTime" to FieldValue.serverTimestamp(),
+                        "lastSenderId" to uid,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                onResult(null)
+            }
+            .addOnFailureListener {
+                onResult("Не удалось отправить")
+            }
+    }
+
+    // Слушатель сообщений чата
+    fun listenMessages(chatId: String, onUpdate: (List<Message>) -> Unit): ListenerRegistration {
+        return db.collection("chats")
+            .document(chatId)
+            .collection("messages")
+            .orderBy("createdAt", Query.Direction.ASCENDING)
+            .addSnapshotListener { snap, error ->
+                if (error != null || snap == null) {
+                    onUpdate(emptyList())
+                    return@addSnapshotListener
+                }
+
+                val messages = snap.documents.mapNotNull { doc ->
+                    doc.toObject(Message::class.java)?.copy(id = doc.id)
+                }
+                onUpdate(messages)
+            }
+    }
