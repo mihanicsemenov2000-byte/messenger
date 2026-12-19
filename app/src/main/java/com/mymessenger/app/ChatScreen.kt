@@ -504,6 +504,7 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
                     when (m.type) {
                         "image" -> ImageBubble(m) { viewer = it }
                         "voice" -> VoiceBubble(m)
+                        "circle" -> CircleBubble(m)
                         else -> StyledBubble(m.text, fmtTime(m.time), m.mine)
                     }
                 }
