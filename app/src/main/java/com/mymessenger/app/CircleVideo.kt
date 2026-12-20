@@ -179,3 +179,290 @@ private fun CirclePlayerDialog(file: File, onClose: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color(0xE6000000))
+                .clickable { onClose() },
+            contentAlignment = Alignment.Center
+        ) {
+            AndroidView(
+                factory = { c ->
+                    PlayerView(c).apply {
+                        useController = false
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        player = exo
+                        clipToOutline = true
+                        outlineProvider = ovalOutline()
+                    }
+                },
+                modifier = Modifier.size(300.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun CircleRecorderDialog(onClose: () -> Unit, onSend: (String, Long) -> Unit) {
+    val ctx = LocalContext.current
+    val owner = remember { findOwner(ctx) }
+    val scope = rememberCoroutineScope()
+    var granted by remember {
+        mutableStateOf(
+            ctx.checkSelfPermission(Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED &&
+                ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
+    var active by remember { mutableStateOf<Recording?>(null) }
+    var secs by remember { mutableStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    val cancelFlag = remember { booleanArrayOf(false) }
+    val providerHolder = remember { arrayOfNulls<ProcessCameraProvider>(1) }
+    val cameraHolder = remember { arrayOfNulls<Camera>(1) }
+    var front by remember { mutableStateOf(true) }
+    val lastBound = remember { arrayOfNulls<Boolean>(1) }
+    var zoom by remember { mutableStateOf(0f) }
+
+    fun applyZoom(z: Float) {
+        zoom = z.coerceIn(0f, 1f)
+        try { cameraHolder[0]?.cameraControl?.setLinearZoom(zoom) } catch (e: Exception) {}
+    }
+
+    fun toast(s: String) {
+        Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
+    }
+
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { res ->
+        granted = res.isNotEmpty() && res.values.all { it }
+        if (!granted) {
+            toast("Нужен доступ к камере и микрофону")
+            onClose()
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (!granted) {
+            permLauncher.launch(
+                arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+            )
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            cancelFlag[0] = true
+            try { active?.stop() } catch (e: Exception) {}
+            try { providerHolder[0]?.unbindAll() } catch (e: Exception) {}
+        }
+    }
+    LaunchedEffect(active) {
+        secs = 0
+        while (active != null) {
+            delay(1000)
+            secs++
+        }
+    }
+
+    fun finish(f: File, durMs: Long) {
+        busy = true
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                val b = f.readBytes()
+                f.delete()
+                b
+            }
+            if (bytes.size > 740000) {
+                busy = false
+                toast("Слишком большой файл, запишите короче")
+            } else {
+                val b64 = withContext(Dispatchers.Default) {
+                    Base64.encodeToString(bytes, Base64.NO_WRAP)
+                }
+                onSend(b64, durMs)
+            }
+        }
+    }
+
+    fun startRecording() {
+        val vc = videoCapture ?: return
+        val f = File(ctx.cacheDir, "rec_circle_" + System.currentTimeMillis() + ".mp4")
+        val opts = FileOutputOptions.Builder(f).setDurationLimitMillis(10000L).build()
+        cancelFlag[0] = false
+        active = vc.output
+            .prepareRecording(ctx, opts)
+            .withAudioEnabled()
+            .start(ContextCompat.getMainExecutor(ctx)) { ev ->
+                if (ev is VideoRecordEvent.Finalize) {
+                    active = null
+                    val okEnd = !ev.hasError() ||
+                        ev.error == VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
+                    if (cancelFlag[0]) {
+                        f.delete()
+                    } else if (okEnd) {
+                        finish(f, ev.recordingStats.recordedDurationNanos / 1000000L)
+                    } else {
+                        f.delete()
+                        toast("Ошибка записи")
+                    }
+                }
+            }
+    }
+
+    fun cancelAndClose() {
+        cancelFlag[0] = true
+        try { active?.stop() } catch (e: Exception) {}
+        onClose()
+    }
+
+    if (granted) {
+        Dialog(
+            onDismissRequest = { cancelAndClose() },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnClickOutside = false
+            )
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xF2000000)),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(280.dp)) {
+                        AndroidView(
+                            factory = { c ->
+                                val pv = PreviewView(c)
+                                pv.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                                pv.scaleType = PreviewView.ScaleType.FILL_CENTER
+                                pv.clipToOutline = true
+                                pv.outlineProvider = ovalOutline()
+                                pv
+                            },
+                            update = { pv ->
+                                val wantFront = front
+                                if (lastBound[0] == wantFront) return@AndroidView
+                                lastBound[0] = wantFront
+                                val future = ProcessCameraProvider.getInstance(pv.context)
+                                future.addListener({
+                                    try {
+                                        val provider = future.get()
+                                        providerHolder[0] = provider
+                                        val preview = Preview.Builder().build()
+                                        preview.setSurfaceProvider(pv.surfaceProvider)
+                                        val recorder = Recorder.Builder()
+                                            .setQualitySelector(
+                                                QualitySelector.from(
+                                                    Quality.SD,
+                                                    FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
+                                                )
+                                            )
+                                            .setTargetVideoEncodingBitRate(300000)
+                                            .build()
+                                        val vc = VideoCapture.withOutput(recorder)
+                                        val sel = if (wantFront &&
+                                            provider.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
+                                        ) {
+                                            CameraSelector.DEFAULT_FRONT_CAMERA
+                                        } else {
+                                            CameraSelector.DEFAULT_BACK_CAMERA
+                                        }
+                                        provider.unbindAll()
+                                        if (owner != null) {
+                                            val cam = provider.bindToLifecycle(owner, sel, preview, vc)
+                                            cameraHolder[0] = cam
+                                            videoCapture = vc
+                                            zoom = 0f
+                                        }
+                                    } catch (e: Exception) {
+                                        toast("Камера недоступна")
+                                    }
+                                }, ContextCompat.getMainExecutor(pv.context))
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .pointerInput(Unit) {
+                                    detectTransformGestures { _, _, g, _ ->
+                                        applyZoom(zoom + (g - 1f) * 0.8f)
+                                    }
+                                }
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.width(260.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("−", color = Color.White, fontSize = 20.sp)
+                        Slider(
+                            value = zoom,
+                            onValueChange = { applyZoom(it) },
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                        )
+                        Text("+", color = Color.White, fontSize = 20.sp)
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    Text(
+                        text = when {
+                            busy -> "Отправка…"
+                            active != null -> "● " + fmtDur(secs * 1000L) + " / 0:10"
+                            else -> "Нажмите кнопку, запись до 10 секунд"
+                        },
+                        color = Color.White,
+                        fontSize = 16.sp
+                    )
+                    Spacer(Modifier.height(24.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(36.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(Color(0x33FFFFFF))
+                                .clickable { cancelAndClose() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("✕", color = Color.White, fontSize = 24.sp)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(72.dp)
+                                .clip(CircleShape)
+                                .background(if (active == null) Color.White else Color(0xFFE53935))
+                                .clickable {
+                                    if (!busy) {
+                                        if (active == null) startRecording() else active?.stop()
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (active == null) "●" else "■",
+                                color = if (active == null) Color(0xFFE53935) else Color.White,
+                                fontSize = 30.sp
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(Color(if (active == null) 0x33FFFFFF else 0x14FFFFFF))
+                                .clickable {
+                                    if (active == null && !busy) {
+                                        front = !front
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("🔄", fontSize = 24.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
