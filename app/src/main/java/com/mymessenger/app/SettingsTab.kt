@@ -234,9 +234,24 @@ private fun ThemesScreen(dark: Boolean, onDarkChange: (Boolean) -> Unit, onBack:
             Switch(checked = dark, onCheckedChange = onDarkChange)
         }
         ColorRow("Цвет приложения", AppAccent.color, accentPalette) {
-            AppAccent.set(ctx, it)
+            AppAccent.set(ctx, it)          
         }
-
+        ColorRow(
+            "Цвет нижнего меню",
+            AppAccent.menu,
+            listOf(
+                0xFF000000L, 0xFF1F2937L, 0xFF182533L, 0xFFFFFFFFL, 0xFFE9E9F2L,
+                0xFF6C5CE7L, 0xFF2B7CE9L, 0xFF10B981L, 0xFFF97316L, 0xFFEC4899L
+            )
+        ) {
+            AppAccent.setMenu(ctx, it)
+        }
+        TextButton(
+            onClick = { AppAccent.setMenu(ctx, 0L) },
+            modifier = Modifier.padding(horizontal = 8.dp)
+        ) {
+            Text("Меню как у темы")
+        }
         HorizontalDivider(Modifier.padding(top = 8.dp))
         Text(
             "Оформление чата",
@@ -333,6 +348,7 @@ private fun ThemesScreen(dark: Boolean, onDarkChange: (Boolean) -> Unit, onBack:
             onClick = {
                 ChatStyle.applyPreset(ctx, presets[0])
                 AppAccent.set(ctx, 0xFF6C5CE7L)
+                                AppAccent.setMenu(ctx, 0L)
             },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         ) {
