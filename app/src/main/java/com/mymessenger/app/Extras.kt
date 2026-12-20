@@ -493,3 +493,49 @@ fun UserProfileDialog(uid: String, fallbackName: String, onClose: () -> Unit) {
         }
     }
 }
+@Composable
+fun AnimatedEmoji(text: String, appear: Float) {
+    val kind = remember(text) { kotlin.math.abs(text.hashCode()) % 3 }
+    val dens = androidx.compose.ui.platform.LocalDensity.current.density
+    val scope = rememberCoroutineScope()
+    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "emoji")
+    val t by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(
+                durationMillis = 900 + kind * 250,
+                easing = androidx.compose.animation.core.FastOutSlowInEasing
+            ),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
+        ),
+        label = "emojiT"
+    )
+    val flip = remember { androidx.compose.animation.core.Animatable(0f) }
+    Text(
+        text = text,
+        fontSize = 88.sp,
+        modifier = Modifier
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null
+            ) {
+                scope.launch {
+                    flip.snapTo(0f)
+                    flip.animateTo(
+                        360f,
+                        androidx.compose.animation.core.tween(650)
+                    )
+                }
+            }
+            .graphicsLayer {
+                var s = appear
+                if (kind == 0) s *= 1f + 0.12f * t
+                scaleX = s
+                scaleY = s
+                if (kind == 1) rotationZ = (t - 0.5f) * 24f
+                if (kind == 2) translationY = -14f * dens * t
+                rotationY = flip.value
+            }
+    )
+}
