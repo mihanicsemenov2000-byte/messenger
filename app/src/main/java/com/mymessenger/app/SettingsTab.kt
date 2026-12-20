@@ -145,6 +145,17 @@ private fun SettingsMain(onThemes: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             NameAvatar(name, 64)
+                        Box(
+                Modifier
+                    .clip(CircleShape)
+                    .clickable {
+                        picker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    }
+            ) {
+                NameAvatar(name, 64, user?.uid ?: "")
+                        }
             Spacer(Modifier.width(16.dp))
             Column {
                 Text(name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
