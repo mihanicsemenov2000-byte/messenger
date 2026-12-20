@@ -1,104 +1,169 @@
 package com.mymessenger.app
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { App() }
-                ChatStyle.init(this)
+        ChatStyle.init(this)
         AppAccent.init(this)
+        setContent { App() }
     }
 }
 
 @Composable
 fun App() {
-    val systemDark = isSystemInDarkTheme()
-    var dark by rememberSaveable { mutableStateOf(systemDark) }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var openChat by remember { mutableStateOf<ChatInfo?>(null) }
+    val ctx = LocalContext.current
+    val sp = remember { ctx.getSharedPreferences("sofiks_style", Context.MODE_PRIVATE) }
+    var dark by remember { mutableStateOf(sp.getBoolean("dark", true)) }
+    var loggedIn by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser != null) }
 
-    var uid by remember { mutableStateOf(FirebaseAuth.getInstance().currentUser?.uid) }
     DisposableEffect(Unit) {
-        val auth = FirebaseAuth.getInstance()
-        val listener = FirebaseAuth.AuthStateListener {
-            uid = it.currentUser?.uid
-            openChat = null
-            tab = 0
-        }
-        auth.addAuthStateListener(listener)
-        onDispose { auth.removeAuthStateListener(listener) }
+        val l = FirebaseAuth.AuthStateListener { loggedIn = it.currentUser != null }
+        FirebaseAuth.getInstance().addAuthStateListener(l)
+        onDispose { FirebaseAuth.getInstance().removeAuthStateListener(l) }
     }
 
     MessengerTheme(dark) {
-        val open = openChat
-        if (uid == null) {
-            AuthScreen()
-        } else if (open != null) {
-            BackHandler { openChat = null }
-            ChatScreen(open) { openChat = null }
-        } else {
-            Scaffold(
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                bottomBar = {
-                    NavigationBar {
-                        NavigationBarItem(
-                            selected = tab == 0,
-                            onClick = { tab = 0 },
-                            icon = { Icon(Icons.Filled.Email, contentDescription = null) },
-                            label = { Text("Чаты") }
-                        )
-                        NavigationBarItem(
-                            selected = tab == 1,
-                            onClick = { tab = 1 },
-                            icon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                            label = { Text("Поиск") }
-                        )
-                        NavigationBarItem(
-                            selected = tab == 2,
-                            onClick = { tab = 2 },
-                            icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                            label = { Text("Настройки") }
-                        )
-                    }
-                }
-            ) { padding ->
-                Box(Modifier.padding(padding)) {
-                    when (tab) {
-                        0 -> ChatsTab { openChat = it }
-                        1 -> SearchTab { openChat = it }
-                       else -> SettingsTab(dark) { dark = it }
-                    }
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            if (!loggedIn) {
+                AuthScreen()
+            } else {
+                MainScreen(dark) {
+                    dark = it
+                    sp.edit().putBoolean("dark", it).apply()
                 }
             }
         }
+    }
+}
+
+@Composable
+fun MainScreen(dark: Boolean, onDark: (Boolean) -> Unit) {
+    var tab by remember { mutableStateOf(0) }
+    var chat by remember { mutableStateOf<ChatInfo?>(null) }
+    val open = chat
+
+    if (open != null) {
+        BackHandler { chat = null }
+        ChatScreen(open) { chat = null }
+    } else {
+        BackHandler(enabled = tab != 0) { tab = 0 }
+        Box(Modifier.fillMaxSize()) {
+            when (tab) {
+                0 -> ChatList(
+                    onOpen = { chat = it },
+                    onSearch = { tab = 1 },
+                    onProfile = { tab = 2 },
+                    bottomPad = 100.dp
+                )
+                1 -> Box(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
+                    SearchTab { chat = it }
+                }
+                else -> Box(Modifier.fillMaxSize().padding(bottom = 96.dp)) {
+                    SettingsTab(dark, onDark)
+                }
+            }
+            if (tab == 0) {
+                FloatingActionButton(
+                    onClick = { tab = 1 },
+                    shape = RoundedCornerShape(18.dp),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .navigationBarsPadding()
+                        .padding(end = 16.dp, bottom = 100.dp)
+                ) {
+                    Icon(Icons.Filled.Edit, contentDescription = "Новый чат")
+                }
+            }
+            FloatingNav(
+                tab = tab,
+                onTab = { tab = it },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
+    }
+}
+
+@Composable
+private fun FloatingNav(tab: Int, onTab: (Int) -> Unit, modifier: Modifier) {
+    Surface(
+        modifier = modifier
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 6.dp,
+        shadowElevation = 8.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            NavItem(Icons.Filled.Email, "Чаты", tab == 0) { onTab(0) }
+            NavItem(Icons.Filled.Search, "Поиск", tab == 1) { onTab(1) }
+            NavItem(Icons.Filled.Settings, "Настройки", tab == 2) { onTab(2) }
+        }
+    }
+}
+
+@Composable
+private fun NavItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .width(92.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable { onClick() }
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (selected) cs.primaryContainer else Color.Transparent)
+                .padding(horizontal = 18.dp, vertical = 4.dp)
+        ) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant
+            )
+        }
+        Text(
+            label,
+            fontSize = 12.sp,
+            color = if (selected) cs.onSurface else cs.onSurfaceVariant
+        )
     }
 }
