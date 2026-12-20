@@ -515,6 +515,7 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
                         "voice" -> VoiceBubble(m)
                         "circle" -> CircleBubble(m)
                         "sticker" -> StickerBubble(m)
+                                                "gif" -> GifBubble(m)
                         else -> StyledBubble(m.text, fmtTime(m.time), m.mine)
                     }
                 }
@@ -653,15 +654,12 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
     if (showProfile) {
         UserProfileDialog(chat.otherUid, chat.otherName) { showProfile = false }
     }
-    if (stickersOpen) {
+        if (stickersOpen) {
         StickerSheet(
-            onPick = { s ->
-                stickersOpen = false
-                MediaRepo.sendMedia(chat.id, "sticker", s, 0L, s + " Стикер")
-            },
+            chatId = chat.id,
             onClose = { stickersOpen = false }
         )
-    }
+        }2
     val v = viewer
     if (v != null) {
         Dialog(
