@@ -393,7 +393,7 @@ fun StickerBubble(m: MediaMsg) {
             )
         }
     }
-}
+
 
 @Composable
 fun GifBubble(m: MediaMsg) {
