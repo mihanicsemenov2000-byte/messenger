@@ -373,7 +373,9 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
     var recording by remember { mutableStateOf(false) }
     var secs by remember { mutableStateOf(0) }
     var circleOpen by remember { mutableStateOf(false) }     
-    var viewer by remember { mutableStateOf<ImageBitmap?>(null) }
+    var viewer by remember { mutableStateOf<ImageBitmap?>(falsze) }
+        var showProfile by remember { mutableStateOf(false) }
+    var stickersOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val recorder = remember { VoiceRecorder(ctx) }
 
@@ -483,10 +485,15 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
         TopAppBar(
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    NameAvatar(chat.otherName, 38)
+                                        Box(Modifier.clip(CircleShape).clickable { showProfile = true }) {
+                        NameAvatar(chat.otherName, 38, chat.otherUid)
+                                        }
                     Spacer(Modifier.width(10.dp))
-                    Text(chat.otherName, fontWeight = FontWeight.SemiBold)
-                }
+                                        Text(
+                        chat.otherName,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clickable { showProfile = true }
+                    )
             },
             navigationIcon = {
                 IconButton(onClick = onBack) {
@@ -506,6 +513,7 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
                         "image" -> ImageBubble(m) { viewer = it }
                         "voice" -> VoiceBubble(m)
                         "circle" -> CircleBubble(m)
+                                                "sticker" -> StickerBubble(m)
                         else -> StyledBubble(m.text, fmtTime(m.time), m.mine)
                     }
                 }
@@ -577,6 +585,16 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
                         value = text,
                         onValueChange = { text = it },
                         modifier = Modifier.weight(1f),
+                                                trailingIcon = {
+                            Text(
+                                "😀",
+                                fontSize = 22.sp,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { stickersOpen = true }
+                                    .padding(6.dp)
+                            )
+                        },
                         placeholder = { Text("Сообщение") },
                         shape = RoundedCornerShape(24.dp),
                         maxLines = 5,
@@ -620,6 +638,18 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
             }
         )
         }
+        if (showProfile) {
+        UserProfileDialog(chat.otherUid, chat.otherName) { showProfile = false }
+    }
+    if (stickersOpen) {
+        StickerSheet(
+            onPick = { s ->
+                stickersOpen = false
+                MediaRepo.sendMedia(chat.id, "sticker", s, 0L, s + " Стикер")
+            },
+            onClose = { stickersOpen = false }
+        )
+    }
     val v = viewer
     if (v != null) {
         Dialog(
