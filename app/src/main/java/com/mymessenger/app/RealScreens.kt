@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun NameAvatar(name: String, size: Int = 52) {
+fun NameAvatarOld(name: String, size: Int = 52) {
     val palette = listOf(
         0xFFEF5350L, 0xFFAB47BCL, 0xFF5C6BC0L, 0xFF29B6F6L,
         0xFF26A69AL, 0xFF9CCC65L, 0xFFFFA726L, 0xFFEC407AL
