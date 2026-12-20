@@ -144,8 +144,7 @@ private fun SettingsMain(onThemes: () -> Unit) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
-        ) {
-            NameAvatar(name, 64)
+        )
                         Box(
                 Modifier
                     .clip(CircleShape)
