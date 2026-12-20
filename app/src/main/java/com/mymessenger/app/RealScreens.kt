@@ -132,7 +132,7 @@ fun ChatsTab(onOpen: (ChatInfo) -> Unit) {
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        NameAvatar(c.otherName, 54)
+                        NameAvatar(c.otherName, 54, c.otherUid)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
