@@ -651,15 +651,15 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
         )
     }
 
-    if (showProfile) {
+        if (showProfile) {
         UserProfileDialog(chat.otherUid, chat.otherName) { showProfile = false }
     }
-        if (stickersOpen) {
+    if (stickersOpen) {
         StickerSheet(
             chatId = chat.id,
             onClose = { stickersOpen = false }
         )
-        }2
+    }
     val v = viewer
     if (v != null) {
         Dialog(
