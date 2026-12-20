@@ -378,15 +378,9 @@ fun StickerBubble(m: MediaMsg) {
                             scaleY = sc
                         }
                 )
-            } else {
-                Text(
-                    text = m.data,
-                    fontSize = 88.sp,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = sc
-                        scaleY = sc
-                    }
-                )
+                          } else {
+                AnimatedEmoji(m.data, sc)
+            }              
             }
             Text(
                 text = fmtTime(m.time),
