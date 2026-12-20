@@ -107,6 +107,7 @@ private fun PresetCard(p: Preset, onClick: () -> Unit) {
             )
         }
         Text(p.name, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                        Text("Нажмите на фото, чтобы сменить", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
     }
 }
 
