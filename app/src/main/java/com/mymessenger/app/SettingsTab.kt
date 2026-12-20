@@ -127,6 +127,12 @@ private fun SettingsMain(onThemes: () -> Unit) {
     val user = FirebaseAuth.getInstance().currentUser
     val name = user?.displayName ?: "Без имени"
     val login = user?.email?.substringBefore("@") ?: ""
+        val ctx = LocalContext.current
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) AvatarCache.setMine(ctx, uri)
+    }
 
     Column(
         Modifier
