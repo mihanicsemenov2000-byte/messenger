@@ -193,7 +193,7 @@ fun SearchTab(onOpen: (ChatInfo) -> Unit) {
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    NameAvatar(chat.otherName, 38, chat.otherUid)
+                    NameAvatar("S", 38)
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(u.name, fontWeight = FontWeight.Medium)
