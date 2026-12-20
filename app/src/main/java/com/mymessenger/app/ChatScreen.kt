@@ -372,9 +372,9 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
     var text by remember { mutableStateOf("") }
     var recording by remember { mutableStateOf(false) }
     var secs by remember { mutableStateOf(0) }
-    var circleOpen by remember { mutableStateOf(false) }     
-    var viewer by remember { mutableStateOf<ImageBitmap?>(falsze) }
-        var showProfile by remember { mutableStateOf(false) }
+    var viewer by remember { mutableStateOf<ImageBitmap?>(null) }
+    var circleOpen by remember { mutableStateOf(false) }
+    var showProfile by remember { mutableStateOf(false) }
     var stickersOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val recorder = remember { VoiceRecorder(ctx) }
@@ -485,15 +485,16 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
         TopAppBar(
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.clip(CircleShape).clickable { showProfile = true }) {
+                    Box(Modifier.clip(CircleShape).clickable { showProfile = true }) {
                         NameAvatar(chat.otherName, 38, chat.otherUid)
-                                        }
+                    }
                     Spacer(Modifier.width(10.dp))
-                                        Text(
+                    Text(
                         chat.otherName,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.clickable { showProfile = true }
                     )
+                }
             },
             navigationIcon = {
                 IconButton(onClick = onBack) {
@@ -513,7 +514,7 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
                         "image" -> ImageBubble(m) { viewer = it }
                         "voice" -> VoiceBubble(m)
                         "circle" -> CircleBubble(m)
-                                                "sticker" -> StickerBubble(m)
+                        "sticker" -> StickerBubble(m)
                         else -> StyledBubble(m.text, fmtTime(m.time), m.mine)
                     }
                 }
@@ -581,11 +582,22 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
                     ) {
                         Text("📷", fontSize = 22.sp)
                     }
+                    Box(
+                        modifier = Modifier
+                            .padding(bottom = 4.dp)
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .clickable { circleOpen = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("🎥", fontSize = 22.sp)
+                    }
                     TextField(
                         value = text,
                         onValueChange = { text = it },
                         modifier = Modifier.weight(1f),
-                                                trailingIcon = {
+                        placeholder = { Text("Сообщение") },
+                        trailingIcon = {
                             Text(
                                 "😀",
                                 fontSize = 22.sp,
@@ -595,7 +607,6 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
                                     .padding(6.dp)
                             )
                         },
-                        placeholder = { Text("Сообщение") },
                         shape = RoundedCornerShape(24.dp),
                         maxLines = 5,
                         colors = TextFieldDefaults.colors(
@@ -629,7 +640,7 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
         }
     }
 
-        if (circleOpen) {
+    if (circleOpen) {
         CircleRecorderDialog(
             onClose = { circleOpen = false },
             onSend = { b64, dur ->
@@ -637,8 +648,9 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
                 MediaRepo.sendMedia(chat.id, "circle", b64, dur, "🎥 Видеокружок")
             }
         )
-        }
-        if (showProfile) {
+    }
+
+    if (showProfile) {
         UserProfileDialog(chat.otherUid, chat.otherName) { showProfile = false }
     }
     if (stickersOpen) {
