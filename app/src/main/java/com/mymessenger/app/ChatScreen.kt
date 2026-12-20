@@ -660,7 +660,7 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
             onClose = { stickersOpen = false }
         )
     }
-    val v = viewer
+        val v = viewer
     if (v != null) {
         Dialog(
             onDismissRequest = { viewer = null },
@@ -679,6 +679,21 @@ fun ChatScreen(chat: ChatInfo, onBack: () -> Unit) {
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
+                Button(
+                    onClick = {
+                        if (Downloads.saveImage(ctx, v)) {
+                            toast("Сохранено в галерею: Pictures/Sofiks")
+                        } else {
+                            toast("Не удалось сохранить (нужен Android 10 или новее)")
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = 24.dp)
+                ) {
+                    Text("⬇ Скачать")
+                }
             }
         }
     }
