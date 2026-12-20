@@ -1,11 +1,17 @@
 package com.mymessenger.app
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import com.google.firebase.auth.FirebaseAuth
 
@@ -42,6 +49,16 @@ class MainActivity : ComponentActivity() {
         ChatStyle.init(this)
         AppAccent.init(this)
         setContent { App() }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AppState.visible = true
+    }
+
+    override fun onStop() {
+        AppState.visible = false
+        super.onStop()
     }
 }
 
@@ -56,6 +73,26 @@ fun App() {
         val l = FirebaseAuth.AuthStateListener { loggedIn = it.currentUser != null }
         FirebaseAuth.getInstance().addAuthStateListener(l)
         onDispose { FirebaseAuth.getInstance().removeAuthStateListener(l) }
+    }
+
+    val notifLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    LaunchedEffect(loggedIn) {
+        if (loggedIn) {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            try {
+                ContextCompat.startForegroundService(
+                    ctx, Intent(ctx, MessageService::class.java)
+                )
+            } catch (e: Exception) {
+            }
+        }
     }
 
     MessengerTheme(dark) {
