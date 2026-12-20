@@ -2,9 +2,11 @@ package com.mymessenger.app
 
 import android.content.Context
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,15 +26,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.google.firebase.auth.FirebaseAuth
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         ChatStyle.init(this)
         AppAccent.init(this)
         setContent { App() }
@@ -55,7 +61,15 @@ fun App() {
     MessengerTheme(dark) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             if (!loggedIn) {
-                AuthScreen()
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .imePadding()
+                ) {
+                    AuthScreen()
+                }
             } else {
                 MainScreen(dark) {
                     dark = it
@@ -117,28 +131,42 @@ fun MainScreen(dark: Boolean, onDark: (Boolean) -> Unit) {
 
 @Composable
 private fun FloatingNav(tab: Int, onTab: (Int) -> Unit, modifier: Modifier) {
+    val custom = AppAccent.menu != 0L
+    val bg = if (custom) Color(AppAccent.menu) else MaterialTheme.colorScheme.surface
+    val fg = if (custom) {
+        if (bg.luminance() < 0.5f) Color.White else Color.Black
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
     Surface(
         modifier = modifier
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 12.dp),
         shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 6.dp,
-        shadowElevation = 8.dp
+        color = bg,
+        tonalElevation = if (custom) 0.dp else 6.dp,
+        shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.12f))
     ) {
         Row(
             modifier = Modifier.padding(6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            NavItem(Icons.Filled.Email, "Чаты", tab == 0) { onTab(0) }
-            NavItem(Icons.Filled.Search, "Поиск", tab == 1) { onTab(1) }
-            NavItem(Icons.Filled.Settings, "Настройки", tab == 2) { onTab(2) }
+            NavItem(Icons.Filled.Email, "Чаты", tab == 0, fg) { onTab(0) }
+            NavItem(Icons.Filled.Search, "Поиск", tab == 1, fg) { onTab(1) }
+            NavItem(Icons.Filled.Settings, "Настройки", tab == 2, fg) { onTab(2) }
         }
     }
 }
 
 @Composable
-private fun NavItem(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun NavItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    fg: Color,
+    onClick: () -> Unit
+) {
     val cs = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
@@ -157,13 +185,13 @@ private fun NavItem(icon: ImageVector, label: String, selected: Boolean, onClick
             Icon(
                 icon,
                 contentDescription = label,
-                tint = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant
+                tint = if (selected) cs.onPrimaryContainer else fg.copy(alpha = 0.7f)
             )
         }
         Text(
             label,
             fontSize = 12.sp,
-            color = if (selected) cs.onSurface else cs.onSurfaceVariant
+            color = if (selected) fg else fg.copy(alpha = 0.7f)
         )
     }
 }
