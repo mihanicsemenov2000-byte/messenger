@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.compositeOver
 fun MessengerTheme(dark: Boolean, content: @Composable () -> Unit) {
     val accent = Color(AppAccent.color)
     val scheme = if (dark) {
-        val soft = accent.copy(alpha = 0.35f).compositeOver(Color(0xFF1B1B22))
+        val soft = accent.copy(alpha = 0.45f).compositeOver(Color(0xFF1B1B22))
         darkColorScheme(
             primary = accent,
             onPrimary = Color.White,
@@ -23,7 +23,7 @@ fun MessengerTheme(dark: Boolean, content: @Composable () -> Unit) {
             surface = Color(0xFF121218)
         )
     } else {
-        val soft = accent.copy(alpha = 0.18f).compositeOver(Color.White)
+        val soft = accent.copy(alpha = 0.22f).compositeOver(Color.White)
         lightColorScheme(
             primary = accent,
             onPrimary = Color.White,
