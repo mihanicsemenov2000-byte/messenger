@@ -107,7 +107,6 @@ private fun PresetCard(p: Preset, onClick: () -> Unit) {
             )
         }
         Text(p.name, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                        Text("Нажмите на фото, чтобы сменить", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -125,10 +124,10 @@ fun SettingsTab(dark: Boolean, onDarkChange: (Boolean) -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsMain(onThemes: () -> Unit) {
+    val ctx = LocalContext.current
     val user = FirebaseAuth.getInstance().currentUser
     val name = user?.displayName ?: "Без имени"
     val login = user?.email?.substringBefore("@") ?: ""
-        val ctx = LocalContext.current
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -144,9 +143,9 @@ private fun SettingsMain(onThemes: () -> Unit) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
-        )
-                        Box(
-                Modifier
+        ) {
+            Box(
+                modifier = Modifier
                     .clip(CircleShape)
                     .clickable {
                         picker.launch(
@@ -155,11 +154,16 @@ private fun SettingsMain(onThemes: () -> Unit) {
                     }
             ) {
                 NameAvatar(name, 64, user?.uid ?: "")
-                        }
+            }
             Spacer(Modifier.width(16.dp))
             Column {
                 Text(name, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text("@$login", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "Нажмите на фото, чтобы сменить",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
         Text(
